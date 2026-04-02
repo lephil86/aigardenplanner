@@ -5,7 +5,12 @@ import { resolve } from "path";
 export default defineConfig({
   plugins: [react()],
   test: {
-    environment: "jsdom",
+    browser: {
+      enabled: true,
+      name: "chromium",
+      provider: "playwright",
+      headless: true,
+    },
     globals: true,
     setupFiles: ["./vitest.setup.ts"],
   },

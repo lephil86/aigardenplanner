@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type {
   PlacedElement,
   CreatePlacedElementInput,
+  UpdatePlacedElementInput,
   ApiResponse,
 } from "@aigardenplanner/types";
 
@@ -12,6 +13,7 @@ interface UsePlacedElementsResult {
   isLoading: boolean;
   error: string | null;
   createElement: (input: CreatePlacedElementInput) => Promise<PlacedElement | null>;
+  updateElement: (elementId: string, input: UpdatePlacedElementInput) => Promise<PlacedElement | null>;
   deleteElement: (elementId: string) => Promise<boolean>;
 }
 
@@ -74,6 +76,38 @@ export function usePlacedElements(gardenId: string): UsePlacedElementsResult {
     }
   }
 
+  async function updateElement(
+    elementId: string,
+    input: UpdatePlacedElementInput
+  ): Promise<PlacedElement | null> {
+    const previous = elements;
+    // Optimistic update
+    setElements((els) =>
+      els.map((el) => (el.id === elementId ? { ...el, ...input } : el))
+    );
+    try {
+      const response = await fetch(
+        `/api/gardens/${gardenId}/elements/${elementId}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        }
+      );
+      const json = (await response.json()) as ApiResponse<PlacedElement>;
+      if (json.error) {
+        setError(json.error.message);
+        setElements(previous);
+        return null;
+      }
+      return json.data;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unknown error");
+      setElements(previous);
+      return null;
+    }
+  }
+
   async function deleteElement(elementId: string): Promise<boolean> {
     try {
       const response = await fetch(
@@ -93,5 +127,5 @@ export function usePlacedElements(gardenId: string): UsePlacedElementsResult {
     }
   }
 
-  return { elements, isLoading, error, createElement, deleteElement };
+  return { elements, isLoading, error, createElement, updateElement, deleteElement };
 }

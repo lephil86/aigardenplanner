@@ -2,9 +2,11 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
-import { PlannerCanvas } from "@/components/planner/PlannerCanvas";
+import { KonvaCanvas } from "@/components/planner/KonvaCanvas";
+import { PlantSidebarItem } from "@/components/planner/PlantSidebarItem";
 import { usePlacedElements } from "@/hooks/usePlacedElements";
-import type { Garden, Plant, ApiResponse } from "@aigardenplanner/types";
+import { useUndoRedo } from "@/hooks/useUndoRedo";
+import type { Garden, Plant, PlacedElement, ApiResponse } from "@aigardenplanner/types";
 
 function PlannerContent() {
   const searchParams = useSearchParams();
@@ -14,9 +16,15 @@ function PlannerContent() {
   const [plants, setPlants] = useState<Plant[]>([]);
   const [gardenLoading, setGardenLoading] = useState(true);
 
-  const { elements, isLoading: elementsLoading, createElement } = usePlacedElements(
-    gardenId ?? ""
-  );
+  const {
+    elements,
+    isLoading: elementsLoading,
+    createElement,
+    updateElement,
+    deleteElement,
+  } = usePlacedElements(gardenId ?? "");
+
+  const { push: pushHistory, undo, redo, canUndo, canRedo } = useUndoRedo<PlacedElement[]>([]);
 
   useEffect(() => {
     if (!gardenId) {
@@ -66,16 +74,24 @@ function PlannerContent() {
     );
   }
 
-  async function handlePlantDrop(plantId: string, xPercent: number, yPercent: number) {
-    await createElement({
-      plantId,
-      xPercent,
-      yPercent,
-      rotation: 0,
-      scaleX: 1,
-      scaleY: 1,
-      note: null,
-    });
+  async function handleCreate(plantId: string, xPercent: number, yPercent: number) {
+    pushHistory(elements);
+    await createElement({ plantId, xPercent, yPercent, rotation: 0, scaleX: 1, scaleY: 1, note: null });
+  }
+
+  async function handleMove(elementId: string, xPercent: number, yPercent: number) {
+    pushHistory(elements);
+    await updateElement(elementId, { xPercent, yPercent });
+  }
+
+  async function handleRotation(elementId: string, rotation: number) {
+    pushHistory(elements);
+    await updateElement(elementId, { rotation });
+  }
+
+  async function handleDelete(elementId: string) {
+    pushHistory(elements);
+    await deleteElement(elementId);
   }
 
   return (
@@ -85,30 +101,36 @@ function PlannerContent() {
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Plants
         </h2>
+        <p className="text-xs text-muted-foreground">Drag onto the canvas to place</p>
         <ul className="space-y-2">
           {plants.map((plant) => (
             <li key={plant.id}>
-              <button
-                type="button"
-                onClick={() => handlePlantDrop(plant.id, 50, 50)}
-                className="w-full rounded-md border bg-card px-3 py-2 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span className="font-medium">{plant.commonName}</span>
-                <span className="block text-xs text-muted-foreground capitalize">
-                  {plant.category}
-                </span>
-              </button>
+              <PlantSidebarItem plant={plant} />
             </li>
           ))}
         </ul>
       </aside>
 
       {/* Canvas */}
-      <div className="flex-1 space-y-3">
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
         <h1 className="text-2xl font-bold">{garden.name}</h1>
-        <PlannerCanvas garden={garden} elements={elements} />
+        <div className="flex-1" style={{ minHeight: 480 }}>
+          <KonvaCanvas
+            garden={garden}
+            elements={elements}
+            plants={plants}
+            onCreateElement={handleCreate}
+            onUpdateElement={handleMove}
+            onUpdateRotation={handleRotation}
+            onDeleteElement={handleDelete}
+            onUndo={undo}
+            onRedo={redo}
+            canUndo={canUndo}
+            canRedo={canRedo}
+          />
+        </div>
         <p className="text-xs text-muted-foreground">
-          Click a plant in the sidebar to place it at the centre. Full drag-and-drop coming soon.
+          Click element once to scale · Click again to rotate · Space+drag or middle-mouse to pan · Ctrl+scroll to zoom
         </p>
       </div>
     </div>

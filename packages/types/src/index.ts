@@ -41,11 +41,14 @@ export type PlantCategory =
   | "shrub"
   | "other";
 
+export type HeightCategory = "ground" | "low" | "medium" | "tall" | "canopy";
+
 export interface Plant {
   id: string;
   commonName: string;
   latinName: string | null;
   category: PlantCategory;
+  heightCategory: HeightCategory;
   spacingCm: number;
   sunRequirement: "full-sun" | "partial-shade" | "full-shade";
   waterRequirement: "low" | "medium" | "high";
@@ -70,6 +73,11 @@ export type CreatePlacedElementInput = Pick<
   PlacedElement,
   "plantId" | "xPercent" | "yPercent" | "rotation" | "scaleX" | "scaleY" | "note"
 >;
+
+export type UpdatePlacedElementInput = Partial<Pick<
+  PlacedElement,
+  "xPercent" | "yPercent" | "rotation" | "scaleX" | "scaleY" | "note"
+>>;
 
 // ─── AI ──────────────────────────────────────────────────────────────────────
 
