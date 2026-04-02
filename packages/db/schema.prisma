@@ -1,0 +1,102 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum GardenUnit {
+  metric
+  imperial
+}
+
+enum PlantCategory {
+  vegetable
+  fruit
+  herb
+  flower
+  tree
+  shrub
+  other
+}
+
+enum SunRequirement {
+  full_sun
+  partial_shade
+  full_shade
+}
+
+enum WaterRequirement {
+  low
+  medium
+  high
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model Profile {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  gardens   Garden[]
+
+  @@map("profiles")
+}
+
+model Garden {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  name         String
+  description  String?
+  widthMeters  Float     @map("width_meters")
+  heightMeters Float     @map("height_meters")
+  unit         GardenUnit @default(metric)
+  imageUrl     String?   @map("image_url")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  profile        Profile         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  placedElements PlacedElement[]
+
+  @@map("gardens")
+}
+
+model Plant {
+  id               String           @id @default(cuid())
+  commonName       String           @map("common_name")
+  latinName        String?          @map("latin_name")
+  category         PlantCategory
+  spacingCm        Int              @map("spacing_cm")
+  sunRequirement   SunRequirement   @map("sun_requirement")
+  waterRequirement WaterRequirement @map("water_requirement")
+  daysToMaturity   Int?             @map("days_to_maturity")
+  iconUrl          String?          @map("icon_url")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  placedElements   PlacedElement[]
+
+  @@map("plants")
+}
+
+model PlacedElement {
+  id        String   @id @default(cuid())
+  gardenId  String   @map("garden_id")
+  plantId   String   @map("plant_id")
+  xPercent  Float    @map("x_percent")
+  yPercent  Float    @map("y_percent")
+  rotation  Float    @default(0)
+  scaleX    Float    @default(1) @map("scale_x")
+  scaleY    Float    @default(1) @map("scale_y")
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  garden Garden @relation(fields: [gardenId], references: [id], onDelete: Cascade)
+  plant  Plant  @relation(fields: [plantId], references: [id], onDelete: Restrict)
+
+  @@map("placed_elements")
+}
